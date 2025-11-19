@@ -1,7 +1,8 @@
 // frontend/src/services/api.js
 import axios from 'axios';
 
-const API_URL = 'http://localhost:5000/api';
+// 🔥 Use your VPS public IP here
+const API_URL = 'http://54.37.224.29:5000/api';
 
 const api = axios.create({
   baseURL: API_URL,
@@ -40,23 +41,19 @@ export const authService = {
     return res.data;
   },
 
-  // Admin: Update Credentials (Username/Password)
   updateAdminCredentials: async (data) => {
-  const token = localStorage.getItem("token");
-  const res = await api.put("/admin/update-credentials", data, {
-    headers: { Authorization: `Bearer ${token}` },
-  });
-  return res.data;
-},
+    const token = localStorage.getItem("token");
+    const res = await api.put("/admin/update-credentials", data, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    return res.data;
+  },
 
-
-  // User Registration
   register: async (data) => {
     const res = await api.post('/users/register', data);
     return res.data;
   },
 
-  // User Login
   login: async (credentials) => {
     const res = await api.post('/users/login', credentials);
     return res.data;

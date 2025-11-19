@@ -102,7 +102,7 @@ useEffect(() => {
 
     const loadProfiles = async () => {
       try {
-        const res = await fetch("http://localhost:5000/api/profiles");
+        const res = await fetch("http://54.37.224.29:5000/api/profiles");
         const data = await res.json();
         setProfiles(data);
       } catch (err) {
@@ -174,7 +174,7 @@ useEffect(() => {
     }
 
     try {
-      const res = await fetch("http://localhost:5000/api/find-match", {
+      const res = await fetch("http://54.37.224.29:5000/api/find-match", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -187,7 +187,7 @@ useEffect(() => {
       if (res.ok) {
         // Fetch already shared matches
         const sharedRes = await fetch(
-          `http://localhost:5000/api/shared-matches/${selectedProfile._id}`,
+          `http://54.37.224.29:5000/api/shared-matches/${selectedProfile._id}`,
           {
             headers: {
               Authorization: `Bearer ${localStorage.getItem("token")}`,
@@ -240,7 +240,7 @@ useEffect(() => {
     const baseProfileId = selectedProfile?._id;
 
     try {
-      const res = await fetch("http://localhost:5000/api/shared-matches", {
+      const res = await fetch("http://54.37.224.29:5000/api/shared-matches", {
         method: "POST",
         headers: {
           "Content-Type": "application/json",

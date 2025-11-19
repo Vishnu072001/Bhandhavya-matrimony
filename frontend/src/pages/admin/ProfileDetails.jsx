@@ -10,7 +10,7 @@ const ProfileDetails = () => {
   useEffect(() => {
     const fetchProfile = async () => {
       try {
-        const res = await fetch(`http://localhost:5000/api/profiles/${id}`);
+        const res = await fetch(`http://54.37.224.29:5000/api/profiles/${id}`);
         const data = await res.json();
         if (res.ok) setProfile(data);
         else alert("Profile not found");
@@ -64,7 +64,7 @@ const ProfileDetails = () => {
           <div className="flex-shrink-0">
             {profile.photos?.length > 0 ? (
               <img
-                src={`http://localhost:5000/uploads/profiles/${profile.photos[0]}`}
+                src={`http://54.37.224.29:5000/uploads/profiles/${profile.photos[0]}`}
                 alt={profile.name}
                 className="w-48 h-48 object-cover rounded-lg border"
               />
@@ -118,7 +118,7 @@ const ProfileDetails = () => {
               {profile.photos.slice(1).map((photo, idx) => (
                 <img
                   key={idx}
-                  src={`http://localhost:5000/uploads/profiles/${photo}`}
+                  src={`http://54.37.224.29:5000/uploads/profiles/${photo}`}
                   alt={`${profile.name}-${idx}`}
                   className="w-32 h-32 object-cover rounded-lg border"
                 />
@@ -134,7 +134,7 @@ const ProfileDetails = () => {
               Biodata File
             </h3>
             <a
-              href={`http://localhost:5000/uploads/profiles/${profile.bioData}`}
+              href={`http://54.37.224.29:5000/uploads/profiles/${profile.bioData}`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-blue-600 hover:underline"

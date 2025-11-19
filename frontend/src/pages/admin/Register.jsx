@@ -88,7 +88,7 @@ const Register = () => {
     });
 
     try {
-      const res = await fetch("http://localhost:5000/api/profiles", {
+      const res = await fetch("http://54.37.224.29:5000/api/profiles", {
         method: "POST",
         body: formDataToSend,
       });

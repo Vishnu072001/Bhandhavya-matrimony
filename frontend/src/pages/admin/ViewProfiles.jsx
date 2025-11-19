@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom"; 
 
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = "http://54.37.224.29:5000/api";
 
 const ViewProfiles = () => {
   const [profiles, setProfiles] = useState([]);

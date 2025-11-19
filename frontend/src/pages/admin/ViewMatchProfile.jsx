@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from "react";
 import { useParams, useNavigate, useLocation } from "react-router-dom";
 
-const API_BASE = "http://localhost:5000/api";
+const API_BASE = "http://54.37.224.29:5000/api";
 const RESTORE_KEY = "FINDMATCH_RESTORE_SNAPSHOT";
 
 const ViewMatchProfile = () => {

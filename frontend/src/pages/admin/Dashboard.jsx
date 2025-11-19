@@ -38,7 +38,7 @@ const AdminDashboard = () => {
   const fetchProfiles = async () => {
     try {
       setLoading(true);
-      const res = await fetch("http://localhost:5000/api/profiles");
+      const res = await fetch("http://54.37.224.29:5000/api/profiles");
       const data = await res.json();
       if (res.ok) setProfiles(data);
       else setError(data.message || "Failed to load profiles");
