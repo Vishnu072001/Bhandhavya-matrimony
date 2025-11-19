@@ -19,8 +19,10 @@ import AdminRegister from './pages/admin/Register';
 import AdminFindMatch from './pages/admin/FindMatch';
 import CandidatesPage from './pages/admin/CandidatesPage';
 import ProfileMatch from './pages/admin/ProfileMatch';
+import ViewMatchProfile from './pages/admin/ViewMatchProfile';
+
 import ViewProfiles from './pages/admin/ViewProfiles';
-import AdminSettings from './pages/admin/AdminSettings'; // ✅ NEW PAGE added
+import AdminSettings from './pages/admin/AdminSettings'; // NEW PAGE
 
 const App = () => {
   const location = useLocation();
@@ -28,17 +30,18 @@ const App = () => {
 
   return (
     <div className="flex flex-col min-h-screen">
-      {/* Hide Header/Footer for admin routes */}
+      {/* Hide Header/Footer for admin pages */}
       {!isAdminRoute && <Header />}
 
       <main className="flex-1">
         <Routes>
-          {/* 🌐 Public Routes */}
+
+          {/* 🌐 PUBLIC ROUTES */}
           <Route path="/" element={<Home />} />
           <Route path="/about" element={<About />} />
           <Route path="/contact" element={<Contact />} />
 
-          {/* 🔐 Admin Routes */}
+          {/* 🔐 ADMIN ROUTES */}
           <Route path="/admin/login" element={<AdminLogin />} />
 
           <Route
@@ -59,11 +62,12 @@ const App = () => {
             }
           />
 
+          {/* ⭐ FIXED: FORCE REMOUNT ON HARD REFRESH */}
           <Route
             path="/admin/find-match"
             element={
               <ProtectedRoute type="admin">
-                <AdminFindMatch />
+                <AdminFindMatch key={sessionStorage.getItem("FINDMATCH_LAST_VISIT")} />
               </ProtectedRoute>
             }
           />
@@ -95,7 +99,16 @@ const App = () => {
             }
           />
 
-          {/* ⚙️ NEW ADMIN SETTINGS ROUTE */}
+          <Route
+            path="/admin/view-match/:id"
+            element={
+              <ProtectedRoute type="admin">
+                <ViewMatchProfile />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* ⚙️ ADMIN SETTINGS */}
           <Route
             path="/admin/settings"
             element={
@@ -105,11 +118,12 @@ const App = () => {
             }
           />
 
-          {/* 🚫 404 Fallback */}
+          {/* ❌ 404 */}
           <Route
             path="*"
             element={<div className="p-8 text-center">Page Not Found</div>}
           />
+
         </Routes>
       </main>
 

@@ -1,109 +1,147 @@
-const express = require('express');
+const express = require("express");
 const router = express.Router();
-const multer = require('multer');
-const path = require('path');
-const fs = require('fs');
-const Profile = require('../models/Profile');
+const multer = require("multer");
+const { storage } = require("../config/cloudinary");
+const Profile = require("../models/Profile");
 
-// Ensure upload folder exists
-const uploadPath = path.join(__dirname, '..', 'uploads', 'profiles');
-if (!fs.existsSync(uploadPath)) fs.mkdirSync(uploadPath, { recursive: true });
-
-// Configure multer
-const storage = multer.diskStorage({
-  destination: (req, file, cb) => cb(null, uploadPath),
-  filename: (req, file, cb) => {
-    const uniqueName = Date.now() + '-' + file.originalname.replace(/\s+/g, '_');
-    cb(null, uniqueName);
-  }
-});
 const upload = multer({ storage });
 
-// ✅ Create new profile with multiple photos
-router.post('/', upload.fields([{ name: 'photos', maxCount: 10 }, { name: 'bioData', maxCount: 1 }]), async (req, res) => {
-  try {
-    const data = req.body;
-    const photos = req.files?.photos?.map(file => file.filename) || [];
-    const bioData = req.files?.bioData?.[0]?.filename || null;
+/* -------------------------------------------------------------------------- */
+/* ✅ CREATE PROFILE (photos + bioData upload) */
+/* -------------------------------------------------------------------------- */
+router.post(
+  "/",
+  upload.fields([
+    { name: "photos", maxCount: 10 },
+    { name: "bioData", maxCount: 1 },
+  ]),
+  async (req, res) => {
+    try {
+      console.log("📥 Received new profile POST");
+      console.log("Files received:", req.files);
 
-    const profile = new Profile({ ...data, photos, bioData });
-    await profile.save();
+      const photos = req.files?.photos?.map((f) => f.path) || [];
+      const bioData = req.files?.bioData?.[0]?.path || null;
 
-    res.status(201).json({ message: 'Profile created successfully', profile });
-  } catch (err) {
-    console.error('Profile save error:', err);
-    res.status(500).json({ message: 'Error saving profile', error: err.message });
-  }
-});
+      console.log("✅ Uploaded URLs:", { photos, bioData });
 
-// ✅ Get all profiles
-router.get('/', async (req, res) => {
-  try {
-    const profiles = await Profile.find().sort({ createdAt: -1 });
-    res.json(profiles);
-  } catch (err) {
-    res.status(500).json({ message: 'Error fetching profiles' });
-  }
-});
-
-// ✅ Get single profile
-router.get('/:id', async (req, res) => {
-  try {
-    const profile = await Profile.findById(req.params.id);
-    if (!profile) return res.status(404).json({ message: 'Profile not found' });
-    res.json(profile);
-  } catch (err) {
-    res.status(500).json({ message: 'Error fetching profile' });
-  }
-});
-
-// ✅ Update profile (add new photos, replace biodata)
-router.put('/:id', upload.fields([{ name: 'photos', maxCount: 10 }, { name: 'bioData', maxCount: 1 }]), async (req, res) => {
-  try {
-    const existing = await Profile.findById(req.params.id);
-    if (!existing) return res.status(404).json({ message: 'Profile not found' });
-
-    const newPhotos = req.files?.photos?.map(file => file.filename) || [];
-    const bioData = req.files?.bioData?.[0]?.filename || existing.bioData;
-
-    const updatedProfile = await Profile.findByIdAndUpdate(
-      req.params.id,
-      {
+      const profile = new Profile({
         ...req.body,
-        photos: [...existing.photos, ...newPhotos], // append new photos
+        photos,
         bioData,
-        updatedAt: new Date()
-      },
-      { new: true }
-    );
+      });
 
-    res.json({ message: 'Profile updated successfully', updatedProfile });
-  } catch (err) {
-    console.error('Profile update error:', err);
-    res.status(500).json({ message: 'Error updating profile' });
+      await profile.save();
+      console.log("✅ Profile saved:", profile._id);
+
+      res.status(201).json({
+        message: "Profile created successfully",
+        profile,
+      });
+    } catch (err) {
+      console.error("❌ Error saving profile:", err);
+      res.status(500).json({
+        message: "Error saving profile",
+        error: err.message,
+      });
+    }
+  }
+);
+
+/* ✅ GET ALL PROFILES OR SEARCH */
+router.get("/", async (req, res) => {
+  try {
+    const search = req.query.search || "";
+    const filter = search
+      ? {
+          $or: [
+            { name: { $regex: search, $options: "i" } },
+            { qualification: { $regex: search, $options: "i" } },
+            { job: { $regex: search, $options: "i" } },
+          ],
+        }
+      : {};
+
+    const profiles = await Profile.find(filter).sort({ createdAt: -1 });
+    res.status(200).json(profiles);
+  } catch (error) {
+    console.error("❌ Error fetching profiles:", error.message);
+    res.status(500).json({ message: "Server error", error: error.message });
   }
 });
 
-// ✅ Delete profile (with photo + biodata cleanup)
-router.delete('/:id', async (req, res) => {
+/* ✅ GET ONE PROFILE */
+router.get("/:id", async (req, res) => {
   try {
     const profile = await Profile.findById(req.params.id);
-    if (!profile) return res.status(404).json({ message: 'Profile not found' });
+    if (!profile)
+      return res.status(404).json({ message: "Profile not found" });
+    res.status(200).json(profile);
+  } catch (err) {
+    console.error("❌ Error fetching profile:", err.message);
+    res.status(500).json({ message: "Error fetching profile" });
+  }
+});
 
-    profile.photos.forEach(photo => {
-      const photoPath = path.join(uploadPath, photo);
-      if (fs.existsSync(photoPath)) fs.unlinkSync(photoPath);
-    });
+/* ✅ UPDATE PROFILE */
+router.put(
+  "/:id",
+  upload.fields([
+    { name: "photos", maxCount: 10 },
+    { name: "bioData", maxCount: 1 },
+  ]),
+  async (req, res) => {
+    try {
+      const existingProfile = await Profile.findById(req.params.id);
+      if (!existingProfile)
+        return res.status(404).json({ message: "Profile not found" });
 
-    if (profile.bioData) {
-      const bioPath = path.join(uploadPath, profile.bioData);
-      if (fs.existsSync(bioPath)) fs.unlinkSync(bioPath);
+      if (req.body.dob === "null" || req.body.dob === "" || !req.body.dob)
+        req.body.dob = null;
+
+      const newPhotos = req.files?.photos?.map((f) => f.path) || [];
+      const newBioData =
+        req.files?.bioData?.[0]?.path || existingProfile.bioData;
+
+      const updatedProfile = await Profile.findByIdAndUpdate(
+        req.params.id,
+        {
+          ...req.body,
+          photos: [...(existingProfile.photos || []), ...newPhotos],
+          bioData: newBioData,
+          updatedAt: new Date(),
+        },
+        { new: true }
+      );
+
+      console.log("✅ Updated profile:", req.params.id);
+      res.status(200).json({
+        message: "Profile updated successfully",
+        updatedProfile,
+      });
+    } catch (err) {
+      console.error("❌ Error updating profile:", err.message);
+      res.status(500).json({
+        message: "Error updating profile",
+        error: err.message,
+      });
     }
+  }
+);
+
+/* ✅ DELETE PROFILE */
+router.delete("/:id", async (req, res) => {
+  try {
+    const profile = await Profile.findById(req.params.id);
+    if (!profile)
+      return res.status(404).json({ message: "Profile not found" });
 
     await Profile.findByIdAndDelete(req.params.id);
-    res.json({ message: 'Profile deleted successfully' });
+    console.log("🗑️ Profile deleted:", req.params.id);
+    res.status(200).json({ message: "Profile deleted successfully" });
   } catch (err) {
-    res.status(500).json({ message: 'Error deleting profile' });
+    console.error("❌ Error deleting profile:", err.message);
+    res.status(500).json({ message: "Error deleting profile" });
   }
 });
 

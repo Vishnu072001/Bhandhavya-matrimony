@@ -48,10 +48,10 @@ const AdminLogin = () => {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-orange-50">
-      <div className="max-w-md w-full bg-white shadow-lg rounded-lg p-8">
-        <h1 className="text-3xl font-bold text-center mb-4">
-          Bhandhavya Matrimony
+    <div className="min-h-screen flex items-center justify-center bg-gray-800">
+      <div className="max-w-lg w-full bg-white shadow-lg rounded-lg p-8">
+        <h1 className="text-5xl font-bold text-center mb-4">
+          Bandhavya Matrimony
         </h1>
         <p className="text-center text-gray-500 mb-6">Admin Login</p>
 
@@ -69,8 +69,8 @@ const AdminLogin = () => {
               name="username"
               value={credentials.username}
               onChange={handleChange}
-              className="w-full border px-3 py-2 rounded focus:ring-2 focus:ring-orange-500"
-              placeholder="admin@bhandhavya.com"
+              className="w-full border px-4 py-2 rounded focus:ring-2 focus:ring-orange-500"
+              placeholder="Enter Username"
             />
           </div>
           <div className="mb-6">
@@ -81,7 +81,7 @@ const AdminLogin = () => {
               value={credentials.password}
               onChange={handleChange}
               className="w-full border px-3 py-2 rounded focus:ring-2 focus:ring-orange-500"
-              placeholder="admin123"
+              placeholder="Enter Password"
             />
           </div>
           <button

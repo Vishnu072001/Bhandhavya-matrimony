@@ -1,23 +1,31 @@
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom"; 
+
+
+const API_BASE = "http://localhost:5000/api";
 
 const ViewProfiles = () => {
   const [profiles, setProfiles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [typingTimeout, setTypingTimeout] = useState(null); // debounce
   const [selectedProfile, setSelectedProfile] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isEditing, setIsEditing] = useState(false);
   const navigate = useNavigate();
 
-  // ✅ Load all profiles
-  const loadProfiles = async () => {
+  // Load profiles (with optional search)
+  const { id } = useParams();
+  const loadProfiles = async (search = "") => {
     try {
       setLoading(true);
-      const res = await fetch("http://localhost:5000/api/profiles");
+      const res = await fetch(
+        `${API_BASE}/profiles${search ? `?search=${encodeURIComponent(search)}` : ""}`
+      );
       const data = await res.json();
-      setProfiles(data);
+      setProfiles(Array.isArray(data) ? data : []);
     } catch (err) {
       console.error("Error fetching profiles:", err);
       setError("Failed to load profiles");
@@ -34,12 +42,53 @@ const ViewProfiles = () => {
       return;
     }
     loadProfiles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  
 
-  // ✅ Edit
+  // Search with debounce
+  const handleSearch = (e) => {
+    const term = e.target.value;
+    setSearchTerm(term);
+
+    if (typingTimeout) clearTimeout(typingTimeout);
+    const timeout = setTimeout(() => {
+      loadProfiles(term.trim());
+    }, 350);
+    setTypingTimeout(timeout);
+  };
+
+  // Open edit modal
   const handleEditClick = (profile) => {
     setSelectedProfile(profile);
-    setEditForm(profile);
+    // clone profile to editForm
+    setEditForm({
+      // ensure all expected keys exist so empty fields are visible
+      name: profile.name || "",
+      gender: profile.gender || "",
+      dob: profile.dob ? profile.dob.split("T")[0] : "", // date input expects yyyy-mm-dd
+      time: profile.time || "",
+      place: profile.place || "",
+      height: profile.height || "",
+      maritalStatus: profile.maritalStatus || "",
+      qualification: profile.qualification || "",
+      job: profile.job || "",
+      working: profile.working || "",
+      annualIncome: profile.annualIncome || "",
+      father: profile.father || "",
+      mother: profile.mother || "",
+      brothers: profile.brothers || "",
+      sisters: profile.sisters || "",
+      familyType: profile.familyType || "",
+      rashi: profile.rashi || "",
+      nakshatra: profile.nakshatra || "",
+      contactNumber: profile.contactNumber || "",
+      alternativeNumber: profile.alternativeNumber || "",
+      address: profile.address || "",
+      // file placeholders: newPhotos (FileList) and newBioData (File)
+      newPhotos: undefined,
+      newBioData: undefined,
+    });
     setIsEditing(true);
     setIsModalOpen(true);
   };
@@ -49,58 +98,78 @@ const ViewProfiles = () => {
     setEditForm((prev) => ({ ...prev, [name]: value }));
   };
 
+  // Save edit: uses FormData to allow file upload to backend
   const handleSaveEdit = async () => {
+    if (!selectedProfile) return;
+
     try {
-      const res = await fetch(
-        `http://localhost:5000/api/profiles/${selectedProfile._id}`,
-        {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(editForm),
+      const formData = new FormData();
+
+      // Append text fields but skip empty strings for date/dob to avoid "null" strings.
+      Object.entries(editForm).forEach(([key, value]) => {
+        if (key === "newPhotos" || key === "newBioData") return;
+        if (value === undefined) return;
+        // For dob: only append if non-empty string
+        if (key === "dob") {
+          if (value && value !== "null") formData.append("dob", value);
+          return;
         }
-      );
+        formData.append(key, value);
+      });
 
-      const data = await res.json();
-      if (res.ok) {
-        alert("Profile updated successfully!");
-        setProfiles((prev) =>
-          prev.map((p) =>
-            p._id === data.updatedProfile._id ? data.updatedProfile : p
-          )
-        );
-        closeModal();
-      } else {
-        alert(data.message || "Failed to update profile.");
+      // New photos (FileList)
+      if (editForm.newPhotos && editForm.newPhotos.length > 0) {
+        // editForm.newPhotos may be a FileList — iterate
+        for (let i = 0; i < editForm.newPhotos.length; i++) {
+          formData.append("photos", editForm.newPhotos[i]);
+        }
       }
-    } catch (error) {
-      console.error("Error updating profile:", error);
-      alert("Error updating profile");
-    }
-  };
 
-  // ✅ Delete
-  const handleDelete = async (id) => {
-    if (!window.confirm("Are you sure you want to delete this profile?")) return;
+      // New biodata
+      if (editForm.newBioData) {
+        formData.append("bioData", editForm.newBioData);
+      }
 
-    try {
-      const res = await fetch(`http://localhost:5000/api/profiles/${id}`, {
-        method: "DELETE",
+      const res = await fetch(`${API_BASE}/profiles/${selectedProfile._id}`, {
+        method: "PUT",
+        body: formData,
       });
 
       const data = await res.json();
       if (res.ok) {
-        alert("Profile deleted successfully!");
-        setProfiles((prev) => prev.filter((p) => p._id !== id));
+        alert("Profile updated successfully!");
+        // reload profiles with current search
+        loadProfiles(searchTerm);
+        closeModal();
       } else {
-        alert(data.message || "Failed to delete profile.");
+        console.error("Update failed:", data);
+        alert(data.message || "Failed to update profile.");
       }
-    } catch (error) {
-      console.error("Error deleting profile:", error);
+    } catch (err) {
+      console.error("Error saving profile:", err);
+      alert("Error updating profile, check console.");
+    }
+  };
+
+  const handleDelete = async (id) => {
+    if (!window.confirm("Are you sure you want to delete this profile?")) return;
+    try {
+      const res = await fetch(`${API_BASE}/profiles/${id}`, {
+        method: "DELETE",
+      });
+      const data = await res.json();
+      if (res.ok) {
+        alert("Profile deleted");
+        loadProfiles(searchTerm);
+      } else {
+        alert(data.message || "Delete failed");
+      }
+    } catch (err) {
+      console.error("Delete error:", err);
       alert("Error deleting profile");
     }
   };
 
-  // ✅ View
   const handleViewClick = (profile) => {
     setSelectedProfile(profile);
     setIsEditing(false);
@@ -111,47 +180,66 @@ const ViewProfiles = () => {
     setIsModalOpen(false);
     setIsEditing(false);
     setSelectedProfile(null);
+    setEditForm({});
+  };
+
+  // file inputs handlers to store File/ FileList on editForm
+  const handlePhotosChange = (e) => {
+    const files = e.target.files;
+    setEditForm((prev) => ({ ...prev, newPhotos: files }));
+  };
+  const handleBioChange = (e) => {
+    const file = e.target.files[0];
+    setEditForm((prev) => ({ ...prev, newBioData: file }));
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-gray-800 p-6">
       <div className="max-w-6xl mx-auto">
+        {/* Header */}
         <div className="flex items-center justify-between mb-6">
-          <h1 className="text-2xl font-bold text-gray-800">Manage Profiles</h1>
+          <h1 className="text-2xl font-bold text-white">Manage Profiles</h1>
           <button
             onClick={() => navigate("/admin/dashboard")}
-            className="px-4 py-2 bg-gray-200 text-gray-800 rounded hover:bg-gray-300"
+            className="px-4 py-2 bg-orange-600 text-white rounded hover:bg-orange-800"
           >
             Back
           </button>
         </div>
 
-        {/* ✅ Profile Cards */}
-        <div className="bg-white p-4 rounded-lg shadow">
+        {/* Search */}
+        <div className="mb-4">
+          <input
+            type="text"
+            placeholder="Search by name, qualification, job..."
+            value={searchTerm}
+            onChange={handleSearch}
+            className="w-full p-3 rounded border border-gray-500 outline-none"
+          />
+        </div>
+
+        {/* Profiles */}
+        <div className="bg-white p-4 rounded shadow">
           {loading ? (
-            <div className="py-12 text-center text-gray-500">
-              Loading profiles...
-            </div>
+            <div className="py-8 text-center text-gray-500">Loading profiles...</div>
           ) : error ? (
             <div className="py-8 text-center text-red-600">{error}</div>
           ) : profiles.length === 0 ? (
-            <div className="py-8 text-center text-gray-600">
-              No profiles to display.
-            </div>
+            <div className="py-8 text-center text-gray-600">No profiles found.</div>
           ) : (
             <div className="grid gap-4">
               {profiles.map((profile) => (
                 <div
                   key={profile._id}
-                  className="bg-white border rounded-lg shadow-sm p-4 flex items-center gap-4 hover:bg-gray-50 transition"
+                  className="flex items-center gap-4 p-4 border rounded hover:bg-gray-300"
                 >
-                  {/* ✅ Photo Display */}
-                  <div className="w-20 h-20 rounded-lg bg-gray-100 flex-shrink-0 overflow-hidden">
-                    {profile.photos && profile.photos.length > 0 ? (
+                  <div className="w-20 h-20 rounded overflow-hidden bg-gray-200 flex-shrink-0">
+                    {profile.photos?.length > 0 ? (
                       <img
-                        src={`http://localhost:5000/uploads/profiles/${profile.photos[0]}`}
+                        src={profile.photos[0]}
                         alt={profile.name}
                         className="w-full h-full object-cover"
+                        onError={(e) => (e.target.src = "/default-avatar.jpg")}
                       />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-xl text-gray-400">
@@ -160,36 +248,34 @@ const ViewProfiles = () => {
                     )}
                   </div>
 
-                  {/* ✅ Basic Info */}
                   <div className="flex-1">
-                    <h3 className="font-semibold text-gray-800 text-lg">
+                    <h3 className="text-lg font-semibold text-gray-800">
                       {profile.name || "Unnamed"}
                     </h3>
-                    <p className="text-gray-600 text-sm">
-                      {profile.gender || "-"} • {profile.maritalStatus || "-"}
+                    <p className="text-sm text-gray-600">
+                      {profile.gender || "-"} • {profile.height || "-"} cm
                     </p>
-                    <p className="text-gray-600 text-sm">
+                    <p className="text-sm text-gray-600">
                       {profile.qualification || "-"} • {profile.job || "-"}
                     </p>
                   </div>
 
-                  {/* ✅ Buttons */}
                   <div className="flex gap-2">
                     <button
                       onClick={() => handleViewClick(profile)}
-                      className="px-3 py-2 bg-gray-100 text-gray-700 rounded hover:bg-gray-200"
+                      className="px-3 py-2 bg-blue-100 text-blue-700 rounded"
                     >
                       View
                     </button>
                     <button
                       onClick={() => handleEditClick(profile)}
-                      className="px-3 py-2 bg-yellow-100 text-yellow-700 rounded hover:bg-yellow-200"
+                      className="px-3 py-2 bg-yellow-50 text-yellow-700 rounded"
                     >
                       Edit
                     </button>
                     <button
                       onClick={() => handleDelete(profile._id)}
-                      className="px-3 py-2 bg-red-100 text-red-700 rounded hover:bg-red-200"
+                      className="px-3 py-2 bg-red-50 text-red-700 rounded"
                     >
                       Delete
                     </button>
@@ -201,118 +287,86 @@ const ViewProfiles = () => {
         </div>
       </div>
 
-      {/* ✅ Modal View */}
+      {/* Modal */}
       {isModalOpen && selectedProfile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
-          <div className="bg-white w-full max-w-3xl p-6 rounded-lg shadow-lg overflow-y-auto max-h-[90vh]">
+        <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 bg-black/40">
+          <div className="bg-white w-full max-w-4xl p-6 rounded shadow-lg max-h-[85vh] overflow-y-auto">
             <div className="flex items-start justify-between mb-4">
               <h2 className="text-xl font-semibold">
                 {isEditing ? "Edit Profile" : "Profile Details"}
               </h2>
-              <button
-                onClick={closeModal}
-                className="text-gray-500 hover:text-gray-700"
-              >
-                ✕
-              </button>
+              <div className="flex gap-2">
+                {isEditing ? null : (
+                  <button
+                    onClick={() => setIsEditing(true) || setEditForm({
+                      ...selectedProfile,
+                      dob: selectedProfile.dob ? selectedProfile.dob.split("T")[0] : "",
+                    })}
+                    className="px-3 py-2 bg-yellow-50 text-yellow-700 rounded"
+                  >
+                    Edit
+                  </button>
+                )}
+                <button onClick={closeModal} className="px-3 py-2 bg-gray-100 rounded">
+                  Close
+                </button>
+              </div>
             </div>
 
-            {/* VIEW MODE */}
             {!isEditing ? (
-              <div className="space-y-6">
-                {selectedProfile.photos && selectedProfile.photos.length > 0 && (
-                  <div className="flex flex-wrap justify-center gap-2 mb-4">
-                    {selectedProfile.photos.map((photo, idx) => (
-                      <img
-                        key={idx}
-                        src={`http://localhost:5000/uploads/profiles/${photo}`}
-                        alt={`Photo ${idx}`}
-                        className="w-32 h-32 object-cover rounded-lg shadow"
-                      />
+              /* VIEW */
+              <div className="space-y-4 text-sm text-gray-800">
+                {selectedProfile.photos?.length > 0 && (
+                  <div className="flex flex-wrap gap-2 justify-center mb-4">
+                    {selectedProfile.photos.map((p, i) => (
+                      <img key={i} src={p} alt={`photo-${i}`} className="w-28 h-28 object-cover rounded" onError={(e) => (e.target.src = "/default-avatar.jpg")} />
                     ))}
                   </div>
                 )}
 
-                {/* Personal Info */}
-                <div className="grid grid-cols-2 gap-4 text-sm text-gray-800">
+                <div className="grid grid-cols-2 gap-3">
                   <p><strong>Name:</strong> {selectedProfile.name || "-"}</p>
                   <p><strong>Gender:</strong> {selectedProfile.gender || "-"}</p>
-                  <p><strong>Date of Birth:</strong> {selectedProfile.dob || "-"}</p>
-                  <p><strong>Marital Status:</strong> {selectedProfile.maritalStatus || "-"}</p>
+                  <p><strong>DOB:</strong> {selectedProfile.dob ? selectedProfile.dob.split("T")[0] : "-"}</p>
+                  <p><strong>Time:</strong> {selectedProfile.time || "-"}</p>
+                  <p><strong>Place:</strong> {selectedProfile.place || "-"}</p>
                   <p><strong>Height:</strong> {selectedProfile.height || "-"}</p>
-                  <p><strong>Place of Birth:</strong> {selectedProfile.place || "-"}</p>
+                  <p><strong>Marital Status:</strong> {selectedProfile.maritalStatus || "-"}</p>
+                  <p><strong>Qualification:</strong> {selectedProfile.qualification || "-"}</p>
+                  <p><strong>Job:</strong> {selectedProfile.job || "-"}</p>
+                  <p><strong>Working:</strong> {selectedProfile.working || "-"}</p>
+                  <p><strong>Annual Income:</strong> {selectedProfile.annualIncome || "-"}</p>
+                  <p><strong>Father:</strong> {selectedProfile.father || "-"}</p>
+                  <p><strong>Mother:</strong> {selectedProfile.mother || "-"}</p>
+                  <p><strong>Brothers:</strong> {selectedProfile.brothers || "-"}</p>
+                  <p><strong>Sisters:</strong> {selectedProfile.sisters || "-"}</p>
+                  <p><strong>Family Type:</strong> {selectedProfile.familyType || "-"}</p>
+                  <p><strong>Rashi:</strong> {selectedProfile.rashi || "-"}</p>
+                  <p><strong>Nakshatra:</strong> {selectedProfile.nakshatra || "-"}</p>
+                  <p><strong>Contact:</strong> {selectedProfile.contactNumber || "-"}</p>
+                  <p><strong>Alternative:</strong> {selectedProfile.alternativeNumber || "-"}</p>
+                  <p className="col-span-2"><strong>Address:</strong> {selectedProfile.address || "-"}</p>
                 </div>
 
-                {/* Education */}
-                <div>
-                  <h3 className="font-semibold text-gray-700 mt-4 mb-2 border-b pb-1">
-                    Education & Career
-                  </h3>
-                  <div className="grid grid-cols-2 gap-4 text-sm text-gray-800">
-                    <p><strong>Qualification:</strong> {selectedProfile.qualification || "-"}</p>
-                    <p><strong>Job:</strong> {selectedProfile.job || "-"}</p>
-                    <p><strong>Working:</strong> {selectedProfile.working || "-"}</p>
-                    <p><strong>Annual Income:</strong> {selectedProfile.annualIncome || "-"}</p>
-                  </div>
-                </div>
-
-                {/* Family */}
-                <div>
-                  <h3 className="font-semibold text-gray-700 mt-4 mb-2 border-b pb-1">
-                    Family Details
-                  </h3>
-                  <div className="grid grid-cols-2 gap-4 text-sm text-gray-800">
-                    <p><strong>Father:</strong> {selectedProfile.father || "-"}</p>
-                    <p><strong>Mother:</strong> {selectedProfile.mother || "-"}</p>
-                    <p><strong>Brothers:</strong> {selectedProfile.brothers || "-"}</p>
-                    <p><strong>Sisters:</strong> {selectedProfile.sisters || "-"}</p>
-                    <p><strong>Family Type:</strong> {selectedProfile.familyType || "-"}</p>
-                  </div>
-                </div>
-
-                {/* Horoscope */}
-                <div>
-                  <h3 className="font-semibold text-gray-700 mt-4 mb-2 border-b pb-1">
-                    Horoscope
-                  </h3>
-                  <div className="grid grid-cols-2 gap-4 text-sm text-gray-800">
-                    <p><strong>Rashi:</strong> {selectedProfile.rashi || "-"}</p>
-                    <p><strong>Nakshatra:</strong> {selectedProfile.nakshatra || "-"}</p>
-                  </div>
-                </div>
-
-                {/* Contact */}
-                <div>
-                  <h3 className="font-semibold text-gray-700 mt-4 mb-2 border-b pb-1">
-                    Contact Details
-                  </h3>
-                  <div className="grid grid-cols-2 gap-4 text-sm text-gray-800">
-                    <p><strong>Contact:</strong> {selectedProfile.contactNumber || "-"}</p>
-                    <p><strong>Alternative:</strong> {selectedProfile.alternativeNumber || "-"}</p>
-                    <p className="col-span-2">
-                      <strong>Address:</strong> {selectedProfile.address || "-"}
-                    </p>
-                  </div>
-                </div>
-
-                {/* BioData */}
                 {selectedProfile.bioData && (
-                  <div className="mt-4">
-                    <a
-                      href={`http://localhost:5000/uploads/profiles/${selectedProfile.bioData}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-blue-600 underline"
-                    >
+                  <div>
+                    <a href={selectedProfile.bioData} target="_blank" rel="noreferrer" className="text-blue-600 underline">
                       📄 View BioData
                     </a>
                   </div>
                 )}
               </div>
             ) : (
-              // ✅ EDIT MODE (All Fields Editable)
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <input name="name" value={editForm.name || ""} onChange={handleEditChange} className="input" placeholder="Full Name" />
+              /* EDIT */
+              <form
+                className="grid grid-cols-1 sm:grid-cols-2 gap-4"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  handleSaveEdit();
+                }}
+              >
+                <h3 className="col-span-2 font-semibold">Personal Details</h3>
+                <input name="name" value={editForm.name || ""} onChange={handleEditChange} className="input" placeholder="Full name" />
                 <select name="gender" value={editForm.gender || ""} onChange={handleEditChange} className="input">
                   <option value="">Select Gender</option>
                   <option>Male</option>
@@ -320,55 +374,61 @@ const ViewProfiles = () => {
                   <option>Other</option>
                 </select>
                 <input type="date" name="dob" value={editForm.dob || ""} onChange={handleEditChange} className="input" />
+                <input name="maritalStatus" value={editForm.maritalStatus || ""} onChange={handleEditChange} className="input" placeholder="Marital Status" />
                 <input name="time" value={editForm.time || ""} onChange={handleEditChange} className="input" placeholder="Time of Birth" />
                 <input name="place" value={editForm.place || ""} onChange={handleEditChange} className="input" placeholder="Place of Birth" />
-                <input name="height" value={editForm.height || ""} onChange={handleEditChange} className="input" placeholder="Height" />
-                <select name="maritalStatus" value={editForm.maritalStatus || ""} onChange={handleEditChange} className="input">
-                  <option value="">Marital Status</option>
-                  <option>Never Married</option>
-                  <option>Divorced</option>
-                  <option>Widowed</option>
-                  <option>Separated</option>
-                </select>
+                <input name="height" value={editForm.height || ""} onChange={handleEditChange} className="input" placeholder="Height in cm" />
+
+                <h3 className="col-span-2 font-semibold mt-2">Education & Career</h3>
                 <input name="qualification" value={editForm.qualification || ""} onChange={handleEditChange} className="input" placeholder="Qualification" />
                 <input name="job" value={editForm.job || ""} onChange={handleEditChange} className="input" placeholder="Job" />
                 <input name="working" value={editForm.working || ""} onChange={handleEditChange} className="input" placeholder="Working Status" />
                 <input name="annualIncome" value={editForm.annualIncome || ""} onChange={handleEditChange} className="input" placeholder="Annual Income" />
+
+                <h3 className="col-span-2 font-semibold mt-2">Family</h3>
                 <input name="father" value={editForm.father || ""} onChange={handleEditChange} className="input" placeholder="Father's Name" />
                 <input name="mother" value={editForm.mother || ""} onChange={handleEditChange} className="input" placeholder="Mother's Name" />
                 <input name="brothers" value={editForm.brothers || ""} onChange={handleEditChange} className="input" placeholder="Number of Brothers" />
                 <input name="sisters" value={editForm.sisters || ""} onChange={handleEditChange} className="input" placeholder="Number of Sisters" />
                 <input name="familyType" value={editForm.familyType || ""} onChange={handleEditChange} className="input" placeholder="Family Type" />
+
+                <h3 className="col-span-2 font-semibold mt-2">Horoscope & Uploads</h3>
                 <input name="rashi" value={editForm.rashi || ""} onChange={handleEditChange} className="input" placeholder="Rashi" />
                 <input name="nakshatra" value={editForm.nakshatra || ""} onChange={handleEditChange} className="input" placeholder="Nakshatra" />
+
+                {/* Photos */}
+                <div className="col-span-2">
+                  <label className="block text-sm mb-1">Add new photos</label>
+                  <input type="file" accept="image/*" multiple onChange={handlePhotosChange} className="w-full" />
+                  {selectedProfile.photos?.length > 0 && (
+                    <div className="flex gap-2 mt-2">
+                      {selectedProfile.photos.map((p, i) => (
+                        <img key={i} src={p} alt={`existing-${i}`} className="w-20 h-20 object-cover rounded" onError={(e) => (e.target.src = "/default-avatar.jpg")} />
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Bio */}
+                <div className="col-span-2">
+                  <label className="block text-sm mb-1">Upload new BioData (PDF)</label>
+                  <input type="file" accept="application/pdf" onChange={handleBioChange} className="w-full" />
+                  {selectedProfile.bioData && (
+                    <a href={selectedProfile.bioData} target="_blank" rel="noreferrer" className="text-blue-600 underline inline-block mt-2">📄 Current BioData</a>
+                  )}
+                </div>
+
+                <h3 className="col-span-2 font-semibold mt-2">Contact</h3>
                 <input name="contactNumber" value={editForm.contactNumber || ""} onChange={handleEditChange} className="input" placeholder="Contact Number" />
                 <input name="alternativeNumber" value={editForm.alternativeNumber || ""} onChange={handleEditChange} className="input" placeholder="Alternative Number" />
-                <textarea name="address" value={editForm.address || ""} onChange={handleEditChange} placeholder="Address" className="input col-span-2" />
-              </div>
-            )}
+                <textarea name="address" value={editForm.address || ""} onChange={handleEditChange} className="input col-span-2" placeholder="Full address" />
 
-            {/* ✅ Buttons */}
-            <div className="mt-6 flex justify-end gap-3">
-              {!isEditing ? (
-                <>
-                  <button onClick={() => setIsEditing(true)} className="px-4 py-2 bg-yellow-500 text-white rounded hover:bg-yellow-600">
-                    Edit
-                  </button>
-                  <button onClick={closeModal} className="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300">
-                    Close
-                  </button>
-                </>
-              ) : (
-                <>
-                  <button onClick={closeModal} className="px-4 py-2 bg-gray-200 rounded hover:bg-gray-300">
-                    Cancel
-                  </button>
-                  <button onClick={handleSaveEdit} className="px-4 py-2 bg-green-600 text-white rounded hover:bg-green-700">
-                    Save Changes
-                  </button>
-                </>
-              )}
-            </div>
+                <div className="col-span-2 flex justify-end gap-3 mt-4">
+                  <button type="button" onClick={closeModal} className="px-4 py-2 bg-gray-200 rounded">Cancel</button>
+                  <button type="submit" className="px-4 py-2 bg-green-600 text-white rounded">Save Changes</button>
+                </div>
+              </form>
+            )}
           </div>
         </div>
       )}
@@ -376,7 +436,7 @@ const ViewProfiles = () => {
       <style>{`
         .input {
           width: 100%;
-          padding: 0.65rem;
+          padding: 0.6rem;
           border: 1px solid #E5E7EB;
           border-radius: 0.5rem;
         }

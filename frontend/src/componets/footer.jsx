@@ -27,8 +27,7 @@ const Footer = () => {
             <li><Link to="/" className="hover:text-orange-500">Home</Link></li>
             <li><Link to="/about" className="hover:text-orange-500">About Us</Link></li>
             <li><Link to="/contact" className="hover:text-orange-500">Contact</Link></li>
-            <li><Link to="/register" className="hover:text-orange-500">Register</Link></li>
-            <li><Link to="/login" className="hover:text-orange-500">Login</Link></li>
+           
           </ul>
         </div>
 
@@ -48,15 +47,7 @@ const Footer = () => {
         <div>
           <h4 className="text-xl font-semibold text-white mb-4">Contact Info</h4>
           <div className="space-y-3 text-sm">
-            <div className="flex items-start space-x-3">
-              <span className="text-lg">📧</span>
-              <div>
-                <p className="font-semibold text-white">Email</p>
-                <a href="mailto:info@bhandhvymatrimony.in" className="hover:text-orange-500">
-                  info@bhandhvymatrimony.in
-                </a>
-              </div>
-            </div>
+            
             <div className="flex items-start space-x-3">
               <span className="text-lg">📞</span>
               <div>
@@ -87,7 +78,7 @@ const Footer = () => {
       </div>
 
       {/* Footer Bottom */}
-      <div className="mt-10 border-t border-gray-800 pt-5">
+      {/* <div className="mt-10 border-t border-gray-800 pt-5">
         <div className="max-w-7xl mx-auto px-6 flex flex-col md:flex-row justify-between items-center text-sm">
           <p className="mb-3 md:mb-0">&copy; 2024 Bhandhavya Matrimony. All rights reserved.</p>
           <div className="flex space-x-4">
@@ -96,7 +87,7 @@ const Footer = () => {
             <a href="/refund" className="hover:text-orange-500">Refund Policy</a>
           </div>
         </div>
-      </div>
+      </div> */}
     </footer>
   );
 };

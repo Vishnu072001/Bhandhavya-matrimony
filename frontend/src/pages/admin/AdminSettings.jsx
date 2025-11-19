@@ -115,8 +115,14 @@ const AdminSettings = () => {
   }, [passwordStrength.label]);
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-lg mx-auto bg-white shadow p-6 rounded-lg relative transition-all duration-200">
+    <div className="min-h-screen bg-gray-800 p-6">
+       <button
+    onClick={() => navigate("/admin/dashboard")}
+    className="absolute top-4 right-4 bg-orange-600 text-white px-5 py-2 rounded hover:bg-orange-800 transition"
+  >
+    Back
+  </button>
+      <div className="max-w-lg mx-auto bg-gray-300 shadow p-6 rounded-lg relative transition-all duration-200">
         <h1 className="text-2xl font-bold text-gray-800 mb-4">⚙️ Admin Settings</h1>
         <p className="text-gray-500 mb-6">Change your admin username or password below.</p>
 
@@ -154,7 +160,7 @@ const AdminSettings = () => {
               name="newUsername"
               value={formData.newUsername}
               onChange={handleChange}
-              placeholder="Leave blank to keep current"
+              placeholder="Enter New Username"
               className="w-full border rounded px-3 py-2 focus:ring-2 focus:ring-orange-500"
             />
           </div>
@@ -167,7 +173,7 @@ const AdminSettings = () => {
               name="newPassword"
               value={formData.newPassword}
               onChange={handleChange}
-              placeholder="Leave blank to keep current"
+              placeholder="Enter New Password"
               className="w-full border rounded px-3 py-2 focus:ring-2 focus:ring-orange-500"
             />
 

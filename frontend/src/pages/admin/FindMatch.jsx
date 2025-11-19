@@ -1,33 +1,97 @@
+// FindMatch.jsx
 import React, { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
+
+const isHardReload =
+  performance.getEntriesByType("navigation")[0]?.type === "reload";
+
+
+const INITIAL_FILTERS = {
+  gender: "",
+  minAge: "",
+  maxAge: "",
+  minHeight: "",
+  maxHeight: "",
+  qualification: "",
+  profession: "",
+};
 
 const FindMatch = () => {
   const [profiles, setProfiles] = useState([]);
   const [searchTerm, setSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState([]);
   const [selectedProfile, setSelectedProfile] = useState(null);
-  const [filters, setFilters] = useState({
-    gender: "",
-    minAge: "",
-    maxAge: "",
-    qualification: "",
-    profession: "",
-    minHeight: "",
-    maxHeight: "",
-  });
+  const [filters, setFilters] = useState(INITIAL_FILTERS);
   const [matches, setMatches] = useState([]);
+  const [selectedMatches, setSelectedMatches] = useState(new Set());
+  const [isHardRefresh, setIsHardRefresh] = useState(false);
+
   const navigate = useNavigate();
+  const location = useLocation();
+  // --------------------------------------------------
+// FIX: CLEAR navigation state during hard refresh
+// --------------------------------------------------
+useEffect(() => {
+  if (isHardRefresh) {
+    navigate("/admin/find-match", { replace: true, state: null });
+  }
+}, [isHardRefresh]);
+ 
 
-  // 🔹 Load all profiles
-  const loadProfiles = async () => {
-    try {
-      const res = await fetch("http://localhost:5000/api/profiles");
-      const data = await res.json();
-      setProfiles(data);
-    } catch (err) {
-      console.error("Error loading profiles:", err);
-    }
-  };
+useEffect(() => {
+  const lastVisit = sessionStorage.getItem("FINDMATCH_LAST_VISIT");
+  const now = Date.now();
 
+  // If lastVisit does not exist → this is first load after refresh
+  if (!lastVisit) {
+    sessionStorage.setItem("FINDMATCH_LAST_VISIT", now);
+    setIsHardRefresh(true);
+  } else {
+    // Update timestamp (normal navigation)
+    sessionStorage.setItem("FINDMATCH_LAST_VISIT", now);
+  }
+}, []);
+
+
+  
+// HARD PAGE REFRESH DETECTION (WORKS IN ALL BROWSERS)
+useEffect(() => {
+  if (isHardRefresh) {
+    setSelectedProfile(null);
+    setMatches([]);
+    setFilters({ ...INITIAL_FILTERS });
+    setSearchTerm("");
+    setSearchResults([]);
+    setSelectedMatches(new Set());
+  }
+}, [isHardRefresh]);
+
+
+
+
+
+  // Restore when coming back from ViewMatchProfile
+  // Restore when coming back from ViewMatchProfile
+useEffect(() => {
+  // DO NOT RUN THIS EFFECT AT ALL during hard refresh
+  if (isHardRefresh) return;
+
+  if (location.state?.from === "/admin/view-match") {
+    const sp = location.state.selectedProfile ?? null;
+    const ms = location.state.matches ?? [];
+    const fs = location.state.filters ?? INITIAL_FILTERS;
+
+    setSelectedProfile(sp);
+    setMatches(ms);
+    setFilters(fs);
+    setSearchTerm("");
+    setSearchResults([]);
+    setSelectedMatches(new Set());
+  }
+}, [isHardRefresh, location.state]);
+
+
+  // load all profiles (protected route check)
   useEffect(() => {
     const token = localStorage.getItem("token");
     const adminAuth = localStorage.getItem("adminAuth");
@@ -35,44 +99,74 @@ const FindMatch = () => {
       navigate("/admin/login");
       return;
     }
+
+    const loadProfiles = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/profiles");
+        const data = await res.json();
+        setProfiles(data);
+      } catch (err) {
+        console.error("Error loading profiles:", err);
+      }
+    };
+    
+
     loadProfiles();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // 🔹 Helper: calculate age
   const calculateAge = (dob) => {
-    if (!dob) return null;
+    if (!dob) return "-";
     const diff = Date.now() - new Date(dob).getTime();
     return Math.floor(diff / (1000 * 60 * 60 * 24 * 365.25));
   };
 
-  // 🔹 Normalize height
-  const normalizeHeight = (value) => {
-    if (!value) return null;
-    const parsed = parseFloat(value.toString().replace(/[^0-9.]/g, ""));
-    return isNaN(parsed) ? null : parsed;
+  // Search logic (dropdown)
+  const handleSearch = (e) => {
+    const term = e.target.value;
+    setSearchTerm(term);
+
+    if (term.trim() === "") {
+      setSearchResults([]);
+      return;
+    }
+
+    const lower = term.toLowerCase();
+    const filtered = profiles.filter((p) =>
+      (p.name || "").toLowerCase().includes(lower)
+    );
+    setSearchResults(filtered);
   };
 
-  // 🔹 Select profile
+  // When user focuses the search box to start a new search,
+  // we just show results — do NOT clear selectedProfile automatically here.
+  // If you want different behavior on focus, adjust below.
+  const handleSearchFocus = () => {
+    // keep selectedProfile as-is; just prepare for new search
+    // If desired: you could clear matches here. Currently preserving selectedProfile.
+  };
+
+  // Select profile from dropdown
   const handleSelectProfile = (profile) => {
+    // If selecting same profile (by _id) -> do not reset anything
+    if (selectedProfile && selectedProfile._id === profile._id) {
+      setSearchTerm(profile.name || "");
+      setSearchResults([]);
+      return;
+    }
+
+    // Selecting a DIFFERENT profile -> update left and reset right-side
     setSelectedProfile(profile);
+    setSearchTerm(profile.name || "");
+    setSearchResults([]);
 
-    const baseAge = calculateAge(profile.dob);
-    const oppositeGender =
-      profile.gender?.toLowerCase() === "male" ? "female" : "male";
-    const heightValue = normalizeHeight(profile.height);
-
-    setFilters({
-      gender: oppositeGender,
-      minAge: baseAge ? baseAge - 3 : "",
-      maxAge: baseAge ? baseAge + 3 : "",
-      qualification: profile.qualification || "",
-      profession: profile.job || "",
-      minHeight: heightValue ? heightValue - 5 : "",
-      maxHeight: heightValue ? heightValue + 5 : "",
-    });
+    // Reset right-side: filters, matches, selectedMatches
+    setFilters({ ...INITIAL_FILTERS });
+    setMatches([]);
+    setSelectedMatches(new Set());
   };
 
-  // 🔹 Find Matches from Backend (with score)
+  // Find Matches (keeps your send/already-sent logic untouched)
   const findMatches = async () => {
     if (!selectedProfile) {
       alert("Please select a profile first.");
@@ -91,7 +185,31 @@ const FindMatch = () => {
 
       const data = await res.json();
       if (res.ok) {
-        setMatches(data.matches || []);
+        // Fetch already shared matches
+        const sharedRes = await fetch(
+          `http://localhost:5000/api/shared-matches/${selectedProfile._id}`,
+          {
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token")}`,
+            },
+          }
+        );
+
+        const sharedData = await sharedRes.json();
+        const alreadySharedSet = new Set(sharedData.sharedProfiles || []);
+
+        let updatedMatches = (data.matches || []).map((m) => ({
+          ...m,
+          alreadySent: alreadySharedSet.has(m._id),
+        }));
+
+        // Sort: alreadySent first (keeping your existing UX)
+        updatedMatches = updatedMatches.sort(
+          (a, b) => (b.alreadySent ? 1 : 0) - (a.alreadySent ? 1 : 0)
+        );
+
+        setMatches(updatedMatches);
+        setSelectedMatches(new Set());
       } else {
         alert(data.message || "Error fetching matches");
       }
@@ -101,299 +219,301 @@ const FindMatch = () => {
     }
   };
 
-  // 🔹 Search filter
-  const filteredProfiles = profiles.filter((p) =>
-    p.name?.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // toggle selection set (unchanged)
+  const toggleSelect = (matchId) => {
+    setSelectedMatches((prev) => {
+      const updated = new Set(prev);
+      if (updated.has(matchId)) updated.delete(matchId);
+      else updated.add(matchId);
+      return updated;
+    });
+  };
 
-  // 🔹 Handle filter changes
+  // handle send manually (preserve your logic)
+  const handleSendManually = async () => {
+    if (selectedMatches.size === 0) {
+      alert("Please select at least one profile to send manually.");
+      return;
+    }
+
+    const selectedArray = [...selectedMatches];
+    const baseProfileId = selectedProfile?._id;
+
+    try {
+      const res = await fetch("http://localhost:5000/api/shared-matches", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("token")}`,
+        },
+        body: JSON.stringify({
+          baseProfileId,
+          sharedProfiles: selectedArray,
+        }),
+      });
+
+      const data = await res.json();
+
+      if (res.ok) {
+        alert("Profiles marked as manually sent ✅");
+
+        setMatches((prev) =>
+          prev.map((m) =>
+            selectedArray.includes(m._id) ? { ...m, alreadySent: true } : m
+          )
+        );
+
+        setSelectedMatches(new Set());
+      } else {
+        alert(data.message || "Error saving shared matches");
+      }
+    } catch (err) {
+      console.error("Error sending manually:", err);
+      alert("Server error while sending manually");
+    }
+  };
+
   const handleFilterChange = (e) => {
     const { name, value } = e.target;
     setFilters((prev) => ({ ...prev, [name]: value }));
   };
 
+  // Open view page (Option A behavior)
+  const openProfileView = (profileToView, index = 0) => {
+    navigate(`/admin/view-match/${profileToView._id}`, {
+      state: {
+        from: "/admin/find-match",
+        selectedProfile,
+        matches,
+        filters,
+        currentIndex: index,
+      },
+    });
+  };
+
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-gray-800 p-6">
+      <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <h1 className="text-2xl font-bold text-gray-800 flex items-center gap-2">
+        <div className="flex justify-between items-center mb-6">
+          <h1 className="text-3xl text-white  font-bold flex items-center gap-2">
             🔍 Find Matching Profiles
           </h1>
           <button
             onClick={() => navigate("/admin/dashboard")}
-            className="px-4 py-2 bg-gray-200 text-gray-700 rounded hover:bg-gray-300"
+            className="px-10 py-2 text-lg bg-orange-600 text-white rounded hover:bg-gray-300"
           >
             Back
           </button>
         </div>
 
-        {/* Main Grid */}
-        <div className="grid md:grid-cols-2 gap-6">
-          {/* LEFT PANEL */}
-          <div className="bg-white rounded-lg shadow p-4">
-            <h2 className="font-semibold text-gray-700 mb-3">
-              Search & Select Profile
-            </h2>
+        {/* Two Column Layout */}
+        <div className="grid lg:grid-cols-2 gap-6 items-start">
+          {/* LEFT: Search & Selected Profile */}
+          <div className="bg-white rounded-lg shadow p-4 sticky top-4 h-fit self-start">
+            <h2 className="font-semibold mb-3 text-2xl text-gray-700">Search Profile</h2>
 
+            {/* Search bar */}
             <input
               type="text"
               placeholder="Search by name..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full p-2 border rounded mb-4"
+              onChange={handleSearch}
+              onFocus={handleSearchFocus}
+              className="w-full border rounded px-5 py-2 mb-2"
             />
 
-            <div className="max-h-60 overflow-y-auto border rounded p-2 bg-gray-50">
-              {filteredProfiles.length === 0 ? (
-                <p className="text-gray-500 text-sm text-center">
-                  No profiles found.
-                </p>
-              ) : (
-                filteredProfiles.map((p) => (
+            {/* Search results */}
+            {searchResults.length > 0 && (
+              <div className="border rounded p-2 max-h-40 bg-white overflow-y-auto">
+                {searchResults.map((p) => (
                   <div
                     key={p._id}
                     onClick={() => handleSelectProfile(p)}
-                    className={`p-2 cursor-pointer rounded mb-2 ${
-                      selectedProfile?._id === p._id
-                        ? "bg-orange-100 border border-orange-400"
-                        : "hover:bg-gray-100"
-                    }`}
+                    className="p-2 cursor-pointer hover:bg-orange-100 rounded"
                   >
-                    <p className="font-semibold text-gray-800">{p.name}</p>
-                    <p className="text-sm text-gray-600">
-                      {p.gender} • {calculateAge(p.dob) || "-"} yrs
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {p.job || "-"} • {p.height || "-"} cm
-                    </p>
+                    {p.name}
                   </div>
-                ))
-              )}
-            </div>
+                ))}
+              </div>
+            )}
 
-            {/* Selected Profile Preview */}
-            {selectedProfile && (
-              <div className="mt-4 p-3 border rounded-lg bg-gray-50">
-                <h3 className="font-semibold text-gray-700 mb-2">
+            {/* Selected Profile Info */}
+            {selectedProfile ? (
+              <div className="mt-4 border-t bg-white  px-5 pt-4">
+                <h3 className="font-semibold text-lg text-bold text-green-950  mb-2">
                   Selected Profile
                 </h3>
-                <div className="flex items-center gap-3">
-                  {selectedProfile.photos?.length > 0 && (
-                    <img
-                      src={`http://localhost:5000/uploads/profiles/${selectedProfile.photos[0]}`}
-                      alt={selectedProfile.name}
-                      className="w-16 h-16 rounded-lg object-cover border"
-                    />
-                  )}
-                  <div>
-                    <p className="font-semibold text-gray-800">
-                      {selectedProfile.name}
-                    </p>
-                    <p className="text-sm text-gray-600">
-                      {selectedProfile.gender} •{" "}
-                      {calculateAge(selectedProfile.dob) || "-"} yrs
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {selectedProfile.job || "-"} •{" "}
-                      {selectedProfile.height || "-"} cm
-                    </p>
-                  </div>
+                <div className="space-y-1 text-md font-semibold text-black space-y-2">
+                  <p><strong>Name:</strong> {selectedProfile.name}</p>
+                  <p><strong>Age:</strong> {calculateAge(selectedProfile.dob)}</p>
+                  <p><strong>DOB:</strong> {selectedProfile.dob?.split("T")[0] || "-"}</p>
+                  <p><strong>Height:</strong> {selectedProfile.height || "-"}</p>
+                  <p><strong>Qualification:</strong> {selectedProfile.qualification || "-"}</p>
+                  <p><strong>Profession:</strong> {selectedProfile.job || "-"}</p>
+
+                  {/* View button */}
+                  <button
+                    onClick={() => openProfileView(selectedProfile, 0)}
+                    className="mt-3 bg-orange-600 text-white px-4 py-2 rounded hover:bg-blue-700"
+                  >
+                   👁️ View
+                  </button>
                 </div>
               </div>
+            ) : (
+              <p className="mt-4 text-gray-500">Select a profile to view details.</p>
             )}
           </div>
 
-          {/* RIGHT PANEL — INPUT FILTERS */}
-          <div className="bg-white rounded-lg shadow p-4">
-            <h2 className="font-semibold text-gray-700 mb-3">Match Criteria</h2>
+          {/* RIGHT: Filters + Matches */}
+          <div className="bg-white rounded-lg shadow p-5">
+            {/* Filters Row */}
+            <div className="grid grid-cols-2 md:grid-cols-1 gap-3 mb-4">
+              <select
+                name="gender"
+                value={filters.gender}
+                onChange={handleFilterChange}
+                className="border rounded px-2 py-2"
+              >
+                <option value="">Gender</option>
+                <option value="male">Male</option>
+                <option value="female">Female</option>
+              </select>
 
-            <div className="space-y-4">
-              {/* Gender */}
-              <div>
-                <label className="block text-gray-600 text-sm mb-1">
-                  Gender
-                </label>
-                <select
-                  name="gender"
-                  value={filters.gender}
-                  onChange={handleFilterChange}
-                  className="w-full p-2 border rounded"
-                >
-                  <option value="">Any</option>
-                  <option value="male">Male</option>
-                  <option value="female">Female</option>
-                  <option value="other">Other</option>
-                </select>
-              </div>
-
-              {/* Age Range */}
-              <div>
-                <label className="block text-gray-600 text-sm mb-1">
-                  Age Range
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    name="minAge"
-                    value={filters.minAge}
-                    onChange={handleFilterChange}
-                    placeholder="Min Age"
-                    className="w-1/2 p-2 border rounded"
-                  />
-                  <input
-                    type="number"
-                    name="maxAge"
-                    value={filters.maxAge}
-                    onChange={handleFilterChange}
-                    placeholder="Max Age"
-                    className="w-1/2 p-2 border rounded"
-                  />
-                </div>
-              </div>
-
-              {/* Height Range */}
-              <div>
-                <label className="block text-gray-600 text-sm mb-1">
-                  Height Range (cm)
-                </label>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    name="minHeight"
-                    value={filters.minHeight}
-                    onChange={handleFilterChange}
-                    placeholder="Min Height"
-                    className="w-1/2 p-2 border rounded"
-                  />
-                  <input
-                    type="number"
-                    name="maxHeight"
-                    value={filters.maxHeight}
-                    onChange={handleFilterChange}
-                    placeholder="Max Height"
-                    className="w-1/2 p-2 border rounded"
-                  />
-                </div>
-              </div>
-
-              {/* Qualification */}
-              <div>
-                <label className="block text-gray-600 text-sm mb-1">
-                  Qualification
-                </label>
-                <input
-                  type="text"
-                  name="qualification"
-                  value={filters.qualification}
-                  onChange={handleFilterChange}
-                  placeholder="e.g. B.E., M.Sc."
-                  className="w-full p-2 border rounded"
-                />
-              </div>
-
-              {/* Profession */}
-              <div>
-                <label className="block text-gray-600 text-sm mb-1">
-                  Profession
-                </label>
-                <input
-                  type="text"
-                  name="profession"
-                  value={filters.profession}
-                  onChange={handleFilterChange}
-                  placeholder="e.g. Engineer, Doctor"
-                  className="w-full p-2 border rounded"
-                />
-              </div>
-
+              <input
+                type="number"
+                name="minAge"
+                value={filters.minAge}
+                onChange={handleFilterChange}
+                placeholder="Min Age"
+                className="border rounded px-2 py-2"
+              />
+              <input
+                type="number"
+                name="maxAge"
+                value={filters.maxAge}
+                onChange={handleFilterChange}
+                placeholder="Max Age"
+                className="border rounded px-2 py-2"
+              />
+              <input
+                type="number"
+                name="minHeight"
+                value={filters.minHeight}
+                onChange={handleFilterChange}
+                placeholder="Min Height"
+                className="border rounded px-2 py-2"
+              />
+              <input
+                type="number"
+                name="maxHeight"
+                value={filters.maxHeight}
+                onChange={handleFilterChange}
+                placeholder="Max Height"
+                className="border rounded px-2 py-2"
+              />
+              <input
+                name="qualification"
+                value={filters.qualification}
+                onChange={handleFilterChange}
+                placeholder="Qualification"
+                className="border rounded px-2 py-2"
+              />
+              <input
+                name="profession"
+                value={filters.profession}
+                onChange={handleFilterChange}
+                placeholder="Profession"
+                className="border rounded px-2 py-2"
+              />
               <button
                 onClick={findMatches}
-                className="w-full mt-4 bg-orange-600 text-white py-2 rounded hover:bg-orange-700"
+                className="bg-orange-600 text-white rounded px-4 py-2 hover:bg-orange-700 col-span-2 md:col-span-1"
               >
                 Find Matches
               </button>
             </div>
-          </div>
-        </div>
 
-        {/* MATCH RESULTS */}
-        <div className="bg-white rounded-lg shadow p-4">
-          <h2 className="font-semibold text-gray-700 mb-4">
-            Match Results ({matches.length})
-          </h2>
+            {/* Matches List */}
+            <h3 className="font-semibold text-black mb-3">
+              Matches ({matches.length})
+            </h3>
 
-          {matches.length === 0 ? (
-            <p className="text-gray-500 text-center py-4">
-              No matches found. Try adjusting filters.
-            </p>
-          ) : (
-            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4">
-              {matches.map((match) => {
-                const percentage = Math.min(
-                  Math.round((match.score / 100) * 100),
-                  100
-                );
-                const getColor = () => {
-                  if (percentage >= 80) return "bg-green-500";
-                  if (percentage >= 60) return "bg-yellow-500";
-                  return "bg-red-500";
-                };
-
-                return (
+            {matches.length === 0 ? (
+              <p className="text-white text-sm">No matches found.</p>
+            ) : (
+              <div className="space-y-3">
+                {matches.map((match, idx) => (
                   <div
                     key={match._id}
-                    className="border rounded-lg p-3 hover:shadow transition relative"
+                    className={`border rounded-lg p-3 transition duration-300 ${
+                      match.alreadySent
+                        ? "bg-red-300 border-red-800 opacity-250"
+                        : "bg-white hover:shadow-md"
+                    }`}
                   >
-                    {/* Match % Badge */}
-                    <div
-                      className={`absolute top-2 right-2 px-2 py-1 text-xs font-semibold text-white rounded ${getColor()}`}
-                    >
-                      {percentage}% Match
+                    <div className="flex justify-end items-center gap-2">
+                      {/* View for matched profile */}
+                     <button
+                        onClick={() =>
+                          navigate(`/admin/view-match/${match._id}`, {
+                            state: {
+                              from: "/admin/find-match",
+                              selectedProfile,
+                              matches,
+                              filters,
+                              currentIndex: idx,
+                            },
+                          })
+                        }
+                        className="text-sm bg-orange-600 text-white rounded px-3 py-1 hover:bg-blue-700"
+                      >
+                       👁️ View
+                      </button>
+
+                      <button
+                        onClick={() => toggleSelect(match._id)}
+                        disabled={match.alreadySent}
+                        className={`text-sm font-semibold rounded px-3 py-1 transition 
+                          ${
+                            match.alreadySent
+                              ? "bg-red-800 text-white cursor-not-allowed"
+                              : selectedMatches.has(match._id)
+                              ? "bg-green-600 text-white"
+                              : "bg-gray-200 hover:bg-gray-300 text-gray-800"
+                          }`}
+                      >
+                        {match.alreadySent
+                          ? "Already Sent"
+                          : selectedMatches.has(match._id)
+                          ? "Selected"
+                          : "Select"}
+                      </button>
                     </div>
 
-                    {/* Profile Image */}
-                    {match.photos?.length > 0 && (
-                      <img
-                        src={`http://localhost:5000/uploads/profiles/${match.photos[0]}`}
-                        alt={match.name}
-                        className="w-full h-40 object-cover rounded mb-3"
-                      />
-                    )}
-
-                    {/* Name + Basic Info */}
-                    <h3 className="font-semibold text-gray-800 text-lg">
-                      {match.name}
-                    </h3>
-                    <p className="text-sm text-gray-600">
-                      {match.gender} • {calculateAge(match.dob) || "-"} yrs
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      {match.height || "-"} cm • {match.job || "-"}
-                    </p>
-
-                    {/* Progress Bar */}
-                    <div className="mt-2 bg-gray-200 h-2 rounded-full overflow-hidden">
-                      <div
-                        className={`${getColor()} h-2`}
-                        style={{ width: `${percentage}%` }}
-                      ></div>
-                    </div>
-
-                    {/* Buttons */}
-                    <div className="flex justify-between mt-3">
-                      <button className="text-blue-600 text-sm hover:underline">
-                        View
-                      </button>
-                      <button className="text-green-600 text-sm hover:underline">
-                        Share
-                      </button>
+                    <div className="text-md font-semibold text-black mt-1 space-y-3">
+                      <p><strong>Name:</strong> {match.name}</p>
+                      <p><strong>Age:</strong> {calculateAge(match.dob)}</p>
+                      <p><strong>DOB:</strong> {match.dob?.split("T")[0] || "-"}</p>
+                      <p><strong>Height:</strong> {match.height || "-"}</p>
+                      <p><strong>Qualification:</strong> {match.qualification || "-"}</p>
+                      <p><strong>Profession:</strong> {match.job || "-"}</p>
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+
+            {matches.length > 0 && (
+              <button
+                onClick={handleSendManually}
+                className="mt-4 bg-green-600 text-white px-4 py-2 rounded hover:bg-green-700"
+              >
+                Send Manually ({selectedMatches.size})
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

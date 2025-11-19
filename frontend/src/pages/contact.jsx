@@ -55,7 +55,7 @@ const Contact = () => {
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: 'rgba(0, 0, 0, 0.5)'
+      backgroundColor:'rgba(234, 88, 12, 1)'
     },
     heroContent: {
       position: 'relative',
@@ -324,7 +324,7 @@ const Contact = () => {
               ></iframe>
             </div>
             <div style={styles.mapColumn}>
-              <h3 style={styles.officeTitle}>Bhandhavya Matrimony Office</h3>
+              <h3 style={styles.officeTitle}>Bandhavya Matrimony Office</h3>
               <p style={styles.officeAddress}>
                 #1273, 9th Main, 11th 'B' Cross, West of Chord Road, 2nd Stage, Mahalaxmipuram, Nagapura, Bengaluru - 560086
               </p>

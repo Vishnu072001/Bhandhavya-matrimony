@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import AOS from 'aos';
 import 'aos/dist/aos.css';
+import image from '../images/Basava.jpg';
 
 const About = () => {
   useEffect(() => {
@@ -17,17 +18,17 @@ const About = () => {
         <div className="absolute inset-0 bg-pattern opacity-10"></div>
         <div className="container mx-auto px-4 py-20 relative z-10 flex flex-col md:flex-row items-center">
           <div className="hero-text md:w-1/2 mb-12 md:mb-0" data-aos="fade-right">
-            <h1 className="text-4xl md:text-6xl font-bold mb-6 leading-tight">About Bhandhavya Matrimony</h1>
+            <h1 className="text-4xl md:text-6xl font-bold mb-6 leading-tight">About Bandhavya Matrimony</h1>
             <p className="text-xl md:text-2xl opacity-90">Connecting Hearts, Building Relationships Since 2010</p>
           </div>
           <div className="hero-image md:w-1/2 flex justify-center" data-aos="fade-left">
             <div className="relative">
               <div className="absolute inset-0 bg-gradient-to-b from-transparent to-orange-500/20 rounded-lg"></div>
-              <img 
+              {/* <img 
                 src="/images/about-story-img.jpg" 
                 alt="Our Story" 
                 className="rounded-lg shadow-2xl transform hover:scale-105 transition-transform duration-500 max-w-md"
-              />
+              /> */}
             </div>
           </div>
         </div>
@@ -121,16 +122,17 @@ const About = () => {
               </div>
             </div>
             
-            <div className="story-image md:w-1/2" data-aos="fade-left">
-              <div className="relative">
-                <div className="absolute -inset-4 bg-orange-500/10 rounded-lg transform rotate-3"></div>
-                <img 
-                  src="/images/about-story-illustration.jpg" 
-                  alt="Community Celebration" 
-                  className="rounded-lg shadow-2xl relative z-10 transform hover:scale-105 transition-transform duration-500"
-                />
+          <div className="story-image md:w-1/2" data-aos="fade-left">
+                <div className="relative">
+                  <div className="absolute -inset-4 rounded-lg transform rotate-3 align-right"></div>
+                  <img 
+                    src={image} 
+                    alt="Community Celebration" 
+                    className="rounded-xl relative z-10 transform hover:scale-105 transition-transform duration-500"
+                  />
+                </div>
               </div>
-            </div>
+
           </div>
         </div>
       </section>

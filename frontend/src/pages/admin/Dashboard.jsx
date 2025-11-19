@@ -69,43 +69,43 @@ const AdminDashboard = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 p-6">
+    <div className="min-h-screen bg-slate-700 p-6">
       <div className="max-w-4xl mx-auto">
         <div className="flex justify-between items-center mb-8">
-          <h1 className="text-2xl font-bold text-gray-800">Admin Dashboard</h1>
+          <h1 className="text-4xl font-bold text-slate-100">Admin Dashboard</h1>
           <button
             onClick={handleLogout}
-            className="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg"
+            className="bg-red-600 hover:bg-orange-700 text-white px-10 py-2 rounded-lg font-semibold"
           >
-            Logout
+        ↩️Logout
           </button>
         </div>
 
         <div className="flex gap-3 mb-6">
           <Link
             to="/admin/register"
-            className="bg-orange-600 hover:bg-orange-700 text-white px-5 py-2 rounded-lg font-semibold"
+            className="bg-orange-600 hover:bg-orange-700 text-white px-12 py-3 rounded-full font-semibold"
           >
-            + Register User
+            ➕ Register User
           </Link>
           <Link
             to="/admin/find-match"
-            className="border border-orange-500 text-orange-600 px-5 py-2 rounded-lg font-semibold hover:bg-orange-50"
+            className="bg-orange-600 hover:bg-orange-700 text-white px-12 py-3 rounded-full font-semibold"
           >
             🔍 Find Match
           </Link>
           <Link
             to="/admin/view-profiles"
-            className="border border-indigo-500 text-indigo-600 px-5 py-2 rounded-lg font-semibold hover:bg-indigo-50"
+           className="bg-orange-600 hover:bg-orange-700 text-white px-12 py-3 rounded-full font-semibold"
           >
             👤 View Profiles
           </Link>
           <Link
-  to="/admin/settings"
-  className="border border-gray-400 text-gray-700 px-5 py-2 rounded-lg font-semibold hover:bg-gray-100"
->
-  ⚙️ Admin Settings
-</Link>
+            to="/admin/settings"
+            className="bg-orange-600 hover:bg-orange-700 text-white px-12 py-3 rounded-full font-semibold"
+            >
+            ⚙️ Admin Settings
+          </Link>
 
         </div>
 
@@ -132,22 +132,22 @@ const AdminDashboard = () => {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
               <div className="bg-white shadow p-6 rounded-lg text-center">
                 <h2 className="text-xl font-semibold text-gray-700">
-                  Male Profiles
+                  ♂️ Male Profiles
                 </h2>
                 <p className="text-4xl font-bold text-blue-600 mt-2">
                   {maleProfiles}
                 </p>
-                <p className="text-gray-500 mt-1">Number of male candidates</p>
+                <p className="text-gray-800 mt-1">Number of male candidates</p>
               </div>
 
               <div className="bg-white shadow p-6 rounded-lg text-center">
                 <h2 className="text-xl font-semibold text-gray-700">
-                  Female Profiles
+                  ♀️ Female Profiles
                 </h2>
                 <p className="text-4xl font-bold text-pink-600 mt-2">
                   {femaleProfiles}
                 </p>
-                <p className="text-gray-500 mt-1">Number of female candidates</p>
+                <p className="text-gray-800 mt-1">Number of female candidates</p>
               </div>
             </div>
           </>

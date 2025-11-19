@@ -22,7 +22,7 @@ const Header = () => {
             className="w-12 h-12 rounded-full border-2 border-orange-500 shadow-md"
           />
           <h1 className="text-white text-2xl font-semibold tracking-wide">
-            Bhandhavya Matrimony
+            Bandhavya Matrimony
           </h1>
         </Link>
 

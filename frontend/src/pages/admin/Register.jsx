@@ -174,7 +174,7 @@ const Register = () => {
 ;
 
   return (
-    <div className="min-h-screen bg-gray-50 py-10">
+    <div className="min-h-screen bg-gray-800 py-10">
       <div className="max-w-4xl mx-auto bg-white rounded-2xl shadow-xl overflow-hidden">
         <div className="md:flex">
           {/* Left Info Panel */}
